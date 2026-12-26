@@ -10,5 +10,87 @@ SereneSoft it's like a Glarysoft Win Util. for Linux. It's for finding - bugs, M
  - Code Languages: .
  - Code Libraries: .
  
- 
- 
+# SereneSoft Utilities
+
+A calm, privacy-respecting maintenance suite for Linux — the Linux answer to
+Glarysoft Utilities. Built with Python 3 and PySide6 (Qt6).
+
+No telemetry, no accounts, no network calls. Everything runs on your machine.
+
+## Modules
+
+| Module | Status |
+| --- | --- |
+| Duplicate File Finder | **v1 — working** |
+| Disk Cleanup | planned |
+| Malware Scanner | planned |
+| Startup & Services | planned |
+| Package Uninstaller | planned |
+
+## Requirements
+
+- Python 3.10+
+- PySide6 (`pip install PySide6` or your distro's `python3-pyside6` package)
+- Optional: `send2trash` (`pip install send2trash`) for the freedesktop trash
+  implementation. Without it a built-in XDG trash fallback is used.
+
+## Run it
+
+From the repo root:
+
+```bash
+python3 -m serenesoft
+```
+
+## Run the tests
+
+```bash
+python3 -m unittest test_dupfinder -v
+```
+
+## How the Duplicate Finder works
+
+1. **Size pass** — walk the chosen folder, collect every file and group them by
+   size. A file whose size is unique cannot have a duplicate, so it is dropped
+   without ever being read.
+2. **Hash pass** — only the files whose size matches at least one other file
+   are hashed, using BLAKE2b in 1 MiB chunks (large files never need to fit in
+   memory).
+3. **Grouping** — files that share size and digest become a duplicate group,
+   sorted by recoverable space.
+
+### Safety
+
+- Nothing is deleted until you tick or select files and confirm a dialog.
+- Deletion always goes through the desktop Trash (XDG), so files can be
+  restored. There is no "delete permanently" path.
+- Scanning runs on a background thread and can be stopped at any time.
+
+## Project layout
+
+```
+serenesoft/
+  app.py            entry point: QApplication, settings, theme
+  main_window.py    sidebar navigation + stacked pages
+  theme.py          Serene dark/light theme (QSS + palette)
+  registry.py       module catalogue (what exists, what is planned)
+  utils.py          shared helpers (human_size)
+  dupfinder/
+    engine.py       pure-Python duplicate finder (no Qt, unit-tested)
+    worker.py       Qt thread wrapper around the engine
+    page.py         the Duplicate File Finder page
+test_dupfinder.py   unit tests for the engine
+```
+
+## Design notes
+
+- The suite shell is deliberately generic: `registry.py` lists every module,
+  and `main_window.py` builds a page for each one marked `available=True`.
+  Adding Disk Cleanup or the Malware Scanner means writing its page and
+  flipping that flag.
+- The engine is Qt-free on purpose, so it can be driven from a CLI or a test
+  without a display server.
+
+## License
+
+GPL-3.0 — see `LICENSE`.
