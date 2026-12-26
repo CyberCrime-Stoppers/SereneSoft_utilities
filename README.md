@@ -3,4 +3,11 @@ SereneSoft it's like a Glarysoft Win Util. for Linux. It's for finding - bugs, M
 
 ### SereneSoft Utilities, Version Release.
  - Version: v1.0.0.0-0
- - Released: [DD/MM/YYYY[
+ - Release: [MM/DD/YYYY]
+ - Created By: SereneForge, Scott Dev, and SereneOS Team.
+ - Product Name: SereneSoft_utilities
+ - Supported OS: Arch/KDE + With Qt Capatabilities.
+ - Code Languages: .
+ 
+ 
+ 
