@@ -1,0 +1,3 @@
+PySide6>=6.6
+# Optional: freedesktop trash support (a built-in fallback is used without it)
+send2trash>=1.8
