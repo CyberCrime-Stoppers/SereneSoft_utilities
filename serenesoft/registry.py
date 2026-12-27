@@ -40,6 +40,7 @@ MODULES: list[ModuleInfo] = [
         key="startup",
         name="Startup & Services",
         blurb="Manage autostart apps, systemd user units and background services.",
+        available=True,
     ),
     ModuleInfo(
         key="uninstall",

@@ -21,6 +21,7 @@ from .cleanup_page import CleanupPage
 from .dupfinder import DuplicateFinderPage
 from .malware_page import MalwarePage
 from .registry import MODULES
+from .startup_page import StartupPage
 from .theme import apply_theme
 
 
@@ -125,6 +126,8 @@ class MainWindow(QMainWindow):
             return CleanupPage(self._settings)
         if key == "malware":
             return MalwarePage(self._settings)
+        if key == "startup":
+            return StartupPage(self._settings)
         raise KeyError(key)
 
     def _build_dashboard(self) -> QWidget:
