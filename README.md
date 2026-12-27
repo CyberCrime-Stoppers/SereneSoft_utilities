@@ -24,7 +24,7 @@ No telemetry, no accounts, no network calls. Everything runs on your machine.
 | Duplicate File Finder | **v1 — working** |
 | Disk Cleanup | **v1 — working** |
 | Malware Scanner | **v1 — working** |
-| Startup & Services | planned |
+| Startup & Services | **v1 — working** |
 | Package Uninstaller | planned |
 
 ## Requirements
@@ -51,6 +51,7 @@ python3 -m serenesoft
 python3 -m unittest test_dupfinder -v
 python3 -m unittest test_cleanup -v
 python3 -m unittest test_malware -v
+python3 -m unittest test_startup -v
 ```
 
 ## How the Duplicate Finder works
