@@ -86,6 +86,50 @@ class DuplicateFinderTests(unittest.TestCase):
         result = DuplicateFinder(min_size=0).find([os.path.join(self.root, "nope")])
         self.assertEqual(result.duplicate_groups, 0)
 
+    def test_accepts_individual_files_as_roots(self) -> None:
+        a = os.path.join(self.root, "a.bin")
+        b = os.path.join(self.root, "b.bin")
+        c = os.path.join(self.root, "c.bin")
+        _write(a, b"same content here")
+        _write(b, b"same content here")
+        _write(c, b"unique content data")
+
+        result = DuplicateFinder(min_size=0).find([a, b, c])
+        self.assertEqual(result.duplicate_groups, 1)
+        self.assertEqual(len(result.groups[0].paths), 2)
+
+    def test_mixed_folder_and_file_roots(self) -> None:
+        folder_file = os.path.join(self.root, "folder", "one.bin")
+        loose_file = os.path.join(self.root, "loose.bin")
+        _write(folder_file, b"shared bytes" * 50)
+        _write(loose_file, b"shared bytes" * 50)
+
+        result = DuplicateFinder(min_size=0).find([os.path.join(self.root, "folder"), loose_file])
+        self.assertEqual(result.duplicate_groups, 1)
+        self.assertEqual(len(result.groups[0].paths), 2)
+
+    def test_non_recursive_skips_subfolders(self) -> None:
+        _write(os.path.join(self.root, "top.bin"), b"X" * 2048)
+        _write(os.path.join(self.root, "sub", "deep.bin"), b"X" * 2048)
+
+        recursive = DuplicateFinder(min_size=0).find([self.root])
+        self.assertEqual(recursive.duplicate_groups, 1)
+
+        flat = DuplicateFinder(min_size=0, recursive=False).find([self.root])
+        self.assertEqual(flat.duplicate_groups, 0)
+
+    def test_overlapping_roots_do_not_double_count(self) -> None:
+        a = os.path.join(self.root, "a.bin")
+        b = os.path.join(self.root, "b.bin")
+        _write(a, b"identical" * 100)
+        _write(b, b"identical" * 100)
+
+        # The file is reachable both directly and through the folder root.
+        result = DuplicateFinder(min_size=0).find([self.root, a])
+        self.assertEqual(result.duplicate_groups, 1)
+        self.assertEqual(len(result.groups[0].paths), 2)
+        self.assertEqual(result.files_scanned, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

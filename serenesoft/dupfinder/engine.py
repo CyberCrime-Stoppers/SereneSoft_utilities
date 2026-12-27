@@ -10,7 +10,11 @@ Strategy:
   3. Group by digest; anything with 2+ paths is a duplicate group.
 
 Optional filters (``min_size``, ``max_size``, ``include_hidden``,
-``follow_symlinks``) narrow the search without changing correctness.
+``follow_symlinks``, ``recursive``) narrow the search without changing
+correctness.
+
+Roots may be directories *or* individual files, so the GUI can let the user
+pick "this folder and these three files" in one scan.
 """
 
 from __future__ import annotations
@@ -96,12 +100,14 @@ class DuplicateFinder:
         max_size: int | None = None,
         include_hidden: bool = True,
         follow_symlinks: bool = False,
+        recursive: bool = True,
         chunk_size: int = CHUNK_SIZE,
     ) -> None:
         self.min_size = min_size
         self.max_size = max_size
         self.include_hidden = include_hidden
         self.follow_symlinks = follow_symlinks
+        self.recursive = recursive
         self.chunk_size = chunk_size
 
     # -- public API ---------------------------------------------------------
@@ -118,9 +124,10 @@ class DuplicateFinder:
         result = FindResult()
 
         by_size: dict[int, list[str]] = {}
+        seen: set[tuple[int, int]] = set()
         try:
             for root in roots:
-                self._collect(root, by_size, result, progress, cancel_check)
+                self._collect(root, by_size, result, progress, cancel_check, seen)
         except Cancelled:
             result.cancelled = True
             result.elapsed = time.monotonic() - started
@@ -172,6 +179,39 @@ class DuplicateFinder:
 
     # -- internals ----------------------------------------------------------
 
+    def _add_candidate(
+        self,
+        path: str,
+        by_size: dict[int, list[str]],
+        result: FindResult,
+        progress: Callable[[int, int, str], None] | None,
+        seen: set[tuple[int, int]] | None = None,
+    ) -> None:
+        """Add one file to the size map if it passes the filters."""
+        try:
+            if not self.follow_symlinks and os.path.islink(path):
+                return
+            stat = os.stat(path)
+        except OSError:
+            result.errors += 1
+            return
+        if not os.path.isfile(path):
+            return
+        if seen is not None:
+            ident = (stat.st_dev, stat.st_ino)
+            if ident in seen:
+                return
+            seen.add(ident)
+        size = stat.st_size
+        if size < self.min_size:
+            return
+        if self.max_size is not None and size > self.max_size:
+            return
+        result.files_scanned += 1
+        by_size.setdefault(size, []).append(path)
+        if progress is not None:
+            progress(result.files_scanned, 0, path)
+
     def _collect(
         self,
         root: str,
@@ -179,11 +219,19 @@ class DuplicateFinder:
         result: FindResult,
         progress: Callable[[int, int, str], None] | None,
         cancel_check: Callable[[], bool] | None,
+        seen: set[tuple[int, int]] | None = None,
     ) -> None:
         root = os.path.abspath(os.path.expanduser(root))
+
+        # A root may be a single file (pick-files mode).
+        if os.path.isfile(root):
+            self._add_candidate(root, by_size, result, progress, seen)
+            return
         if not os.path.isdir(root):
             return
-        for dirpath, dirnames, filenames in os.walk(root, followlinks=self.follow_symlinks):
+
+        walk = os.walk(root, followlinks=self.follow_symlinks)
+        for dirpath, dirnames, filenames in walk:
             if cancel_check is not None and cancel_check():
                 raise Cancelled()
             dirnames[:] = [
@@ -195,22 +243,8 @@ class DuplicateFinder:
                     raise Cancelled()
                 if not self.include_hidden and name.startswith("."):
                     continue
-                path = os.path.join(dirpath, name)
-                try:
-                    if not self.follow_symlinks and os.path.islink(path):
-                        continue
-                    stat = os.stat(path)
-                except OSError:
-                    result.errors += 1
-                    continue
-                if not os.path.isfile(path):
-                    continue
-                size = stat.st_size
-                if size < self.min_size:
-                    continue
-                if self.max_size is not None and size > self.max_size:
-                    continue
-                result.files_scanned += 1
-                by_size.setdefault(size, []).append(path)
-                if progress is not None:
-                    progress(result.files_scanned, 0, path)
+                self._add_candidate(
+                    os.path.join(dirpath, name), by_size, result, progress, seen
+                )
+            if not self.recursive:
+                break

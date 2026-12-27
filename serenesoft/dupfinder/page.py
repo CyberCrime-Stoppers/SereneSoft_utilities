@@ -6,12 +6,9 @@ import os
 
 from PySide6.QtCore import QSettings, Qt
 from PySide6.QtWidgets import (
-    QCheckBox,
-    QFileDialog,
-    QGroupBox,
     QHBoxLayout,
+    QGroupBox,
     QLabel,
-    QLineEdit,
     QListWidget,
     QMessageBox,
     QProgressBar,
@@ -25,6 +22,7 @@ from PySide6.QtWidgets import (
 
 from ..utils import human_size
 from .engine import DuplicateFinder, DuplicateGroup, FindResult
+from .scan_dialog import ScanSetupDialog
 from .worker import DuplicateScanJob
 
 
@@ -37,8 +35,16 @@ class DuplicateFinderPage(QWidget):
         self._items: dict[str, QTreeWidgetItem] = {}
         self._items_for_group: dict[str, QTreeWidgetItem] = {}
 
+        # Scan setup, restored from settings below.
+        self._roots: list[str] = []
+        self._min_size_kb: int = 1
+        self._include_hidden: bool = True
+        self._recursive: bool = True
+        self._follow_symlinks: bool = False
+
         self._build_ui()
         self._restore_settings()
+        self._refresh_roots_label()
 
     # -- UI ---------------------------------------------------------------
 
@@ -50,7 +56,7 @@ class DuplicateFinderPage(QWidget):
         outer.addWidget(header)
 
         sub = QLabel(
-            "Scan folders for identical files by content hash. Nothing is deleted "
+            "Scan folders and/or files for identical content. Nothing is deleted "
             "until you pick it and confirm."
         )
         sub.setObjectName("subtitle")
@@ -61,30 +67,16 @@ class DuplicateFinderPage(QWidget):
         options = QGroupBox("Scan")
         grid = QVBoxLayout(options)
 
-        root_row = QHBoxLayout()
-        root_row.addWidget(QLabel("Folder:"))
-        self._root_edit = QLineEdit()
-        self._root_edit.setPlaceholderText(os.path.expanduser("~"))
-        self._root_edit.returnPressed.connect(self._on_scan)
-        root_row.addWidget(self._root_edit, 1)
-        browse = QPushButton("Browse…")
-        browse.clicked.connect(self._on_browse)
-        root_row.addWidget(browse)
-        grid.addLayout(root_row)
-
-        opts_row = QHBoxLayout()
-        self._min_size_box = QCheckBox("Min size (KB):")
-        self._min_size_box.setChecked(True)
-        self._min_size_spin = QLineEdit("1")
-        self._min_size_spin.setFixedWidth(70)
-        self._min_size_spin.setValidator(self._int_validator())
-        opts_row.addWidget(self._min_size_box)
-        opts_row.addWidget(self._min_size_spin)
-        self._hidden_box = QCheckBox("Include hidden files")
-        self._hidden_box.setChecked(True)
-        opts_row.addWidget(self._hidden_box)
-        opts_row.addStretch(1)
-        grid.addLayout(opts_row)
+        roots_row = QHBoxLayout()
+        roots_row.addWidget(QLabel("Locations:"))
+        self._roots_label = QLabel("No locations selected.")
+        self._roots_label.setObjectName("muted")
+        self._roots_label.setWordWrap(True)
+        roots_row.addWidget(self._roots_label, 1)
+        self._setup_btn = QPushButton("Choose Locations…")
+        self._setup_btn.clicked.connect(self._on_setup)
+        roots_row.addWidget(self._setup_btn)
+        grid.addLayout(roots_row)
 
         btn_row = QHBoxLayout()
         self._scan_btn = QPushButton("Scan")
@@ -133,7 +125,7 @@ class DuplicateFinderPage(QWidget):
         side_layout = QVBoxLayout(side)
         side_layout.setContentsMargins(8, 0, 0, 0)
 
-        side_layout.addWidget(self._muted_label("Optimal keep-set in this group:"))
+        side_layout.addWidget(self._muted_label("Files in this group:"))
         self._preview = QListWidget()
         self._preview.setWordWrap(True)
         side_layout.addWidget(self._preview, 1)
@@ -171,55 +163,121 @@ class DuplicateFinderPage(QWidget):
         label.setObjectName("muted")
         return label
 
-    @staticmethod
-    def _int_validator():
-        from PySide6.QtGui import QIntValidator
-
-        return QIntValidator(1, 1024 * 1024 * 1024)
-
     # -- settings ----------------------------------------------------------
 
     def _restore_settings(self) -> None:
-        root = self._settings.value("dupfinder/root", "", type=str)
-        if root:
-            self._root_edit.setText(root)
-            return
-        home = os.path.expanduser("~")
-        for candidate in (os.path.join(home, "Downloads"), os.path.join(home, "Pictures"), home):
-            if os.path.isdir(candidate):
-                self._root_edit.setText(candidate)
-                break
+        raw = self._settings.value("dupfinder/roots", [])
+        roots: list[str] = []
+        if isinstance(raw, (list, tuple)):
+            roots = [str(r) for r in raw if str(r)]
+        elif isinstance(raw, str) and raw.strip():
+            # QSettings returns a plain string when only one entry was stored.
+            roots = [raw.strip()]
+        if not roots:
+            # Migrate the old single-folder setting.
+            old = self._settings.value("dupfinder/root", "", type=str)
+            if old:
+                roots = [old]
+        if not roots:
+            home = os.path.expanduser("~")
+            for candidate in (
+                os.path.join(home, "Downloads"),
+                os.path.join(home, "Pictures"),
+                home,
+            ):
+                if os.path.isdir(candidate):
+                    roots = [candidate]
+                    break
+        self._roots = [r for r in roots if os.path.exists(r)]
+        self._min_size_kb = self._settings.value("dupfinder/min_size_kb", 1, type=int)
+        self._include_hidden = self._settings.value("dupfinder/include_hidden", True, type=bool)
+        self._recursive = self._settings.value("dupfinder/recursive", True, type=bool)
+        self._follow_symlinks = self._settings.value(
+            "dupfinder/follow_symlinks", False, type=bool
+        )
 
     def _save_settings(self) -> None:
-        self._settings.setValue("dupfinder/root", self._root_edit.text().strip())
+        self._settings.setValue("dupfinder/roots", list(self._roots))
+        self._settings.setValue("dupfinder/min_size_kb", int(self._min_size_kb))
+        self._settings.setValue("dupfinder/include_hidden", bool(self._include_hidden))
+        self._settings.setValue("dupfinder/recursive", bool(self._recursive))
+        self._settings.setValue("dupfinder/follow_symlinks", bool(self._follow_symlinks))
+        # Keep the legacy key in sync for older copies of the app.
+        self._settings.setValue("dupfinder/root", self._roots[0] if len(self._roots) == 1 else "")
+
+    # -- scan setup ---------------------------------------------------------
+
+    def _refresh_roots_label(self) -> None:
+        if not self._roots:
+            self._roots_label.setText("No locations selected.")
+            self._roots_label.setToolTip("")
+            return
+        folders = [r for r in self._roots if os.path.isdir(r)]
+        files = [r for r in self._roots if not os.path.isdir(r)]
+        parts = []
+        if folders:
+            parts.append(f"{len(folders)} folder{'s' if len(folders) != 1 else ''}")
+        if files:
+            parts.append(f"{len(files)} file{'s' if len(files) != 1 else ''}")
+        shown = ", ".join(self._roots[:2])
+        if len(self._roots) > 2:
+            shown += f" … (+{len(self._roots) - 2} more)"
+        self._roots_label.setText(f"{' · '.join(parts)} — {shown}")
+        self._roots_label.setToolTip("\n".join(self._roots))
+
+    def _on_setup(self) -> None:
+        if self._job is not None:
+            return
+        dialog = ScanSetupDialog(
+            roots=list(self._roots),
+            min_size_kb=self._min_size_kb,
+            include_hidden=self._include_hidden,
+            recursive=self._recursive,
+            follow_symlinks=self._follow_symlinks,
+            parent=self,
+        )
+        if not dialog.exec():
+            return
+        self._roots = dialog.roots()
+        self._min_size_kb = dialog.min_size_bytes() // 1024
+        self._include_hidden = dialog.include_hidden()
+        self._recursive = dialog.recursive()
+        self._follow_symlinks = dialog.follow_symlinks()
+        self._save_settings()
+        self._refresh_roots_label()
+        # "Start Scan" in the dialog goes straight into the scan.
+        self._on_scan()
 
     # -- scan --------------------------------------------------------------
 
     def _collect_options(self) -> DuplicateFinder:
-        min_size = 0
-        if self._min_size_box.isChecked():
-            try:
-                min_size = max(int(self._min_size_spin.text() or "1"), 0) * 1024
-            except ValueError:
-                min_size = 1024
         return DuplicateFinder(
-            min_size=min_size,
-            include_hidden=self._hidden_box.isChecked(),
+            min_size=self._min_size_kb * 1024,
+            include_hidden=self._include_hidden,
+            follow_symlinks=self._follow_symlinks,
+            recursive=self._recursive,
         )
-
-    def _on_browse(self) -> None:
-        start = self._root_edit.text().strip() or os.path.expanduser("~")
-        folder = QFileDialog.getExistingDirectory(self, "Choose folder to scan", start)
-        if folder:
-            self._root_edit.setText(folder)
 
     def _on_scan(self) -> None:
         if self._job is not None:
             return
-        root = self._root_edit.text().strip() or os.path.expanduser("~")
-        if not os.path.isdir(root):
-            QMessageBox.warning(self, "Folder not found", f"“{root}” is not a directory.")
+        if not self._roots:
+            QMessageBox.information(
+                self, "No locations", "Choose at least one folder or file to scan."
+            )
             return
+        missing = [r for r in self._roots if not os.path.exists(r)]
+        if missing:
+            QMessageBox.warning(
+                self,
+                "Location not found",
+                "These locations no longer exist and will be skipped:\n\n"
+                + "\n".join(missing),
+            )
+            self._roots = [r for r in self._roots if os.path.exists(r)]
+            if not self._roots:
+                self._refresh_roots_label()
+                return
         self._save_settings()
         self._tree.clear()
         self._preview.clear()
@@ -229,11 +287,11 @@ class DuplicateFinderPage(QWidget):
         self._result = None
         self._summary.setText("Scanning…")
         self._progress.setRange(0, 0)
-        self._status.setText(f"Collecting files under {root} …")
+        self._status.setText(f"Collecting files under {len(self._roots)} location(s) …")
         self._scan_btn.setEnabled(False)
         self._stop_btn.setEnabled(True)
 
-        job = DuplicateScanJob(self._collect_options(), [root], self)
+        job = DuplicateScanJob(self._collect_options(), list(self._roots), self)
         job.progressed.connect(self._on_progress)
         job.finished.connect(self._on_finished)
         self._job = job
@@ -290,7 +348,11 @@ class DuplicateFinderPage(QWidget):
 
         group_item = QTreeWidgetItem(
             self._tree,
-            [f"{len(group.paths)} copies", human_size(group.size), f"{human_size(group.wasted_bytes)} wasted"],
+            [
+                f"{len(group.paths)} copies",
+                human_size(group.size),
+                f"{human_size(group.wasted_bytes)} wasted",
+            ],
         )
         group_item.setData(0, Qt.ItemDataRole.UserRole, None)
         group_item.setFirstColumnSpanned(False)
@@ -362,7 +424,8 @@ class DuplicateFinderPage(QWidget):
 
     def _checked_paths(self) -> list[str]:
         return [
-            path for path, item in self._items.items()
+            path
+            for path, item in self._items.items()
             if item.checkState(0) == Qt.CheckState.Checked
         ]
 
@@ -373,7 +436,9 @@ class DuplicateFinderPage(QWidget):
         if not paths:
             paths = self._selected_paths()
         if not paths:
-            QMessageBox.information(self, "Nothing to move", "Tick or select some duplicate files first.")
+            QMessageBox.information(
+                self, "Nothing to move", "Tick or select some duplicate files first."
+            )
             return
 
         total = sum(os.path.getsize(p) for p in paths if os.path.exists(p))

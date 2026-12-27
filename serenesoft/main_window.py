@@ -78,12 +78,13 @@ class MainWindow(QMainWindow):
         self._stack.addWidget(self._dashboard)
         self._pages["dashboard"] = self._dashboard
 
-        self._add_nav("Dashboard", "dashboard", None)
+        self._add_nav("Dashboard", "dashboard")
         self._nav.addItem(QListWidgetItem("──────────"))
         self._nav.item(self._nav.count() - 1).setFlags(Qt.ItemFlag.NoItemFlags)
 
         for module in MODULES:
             item = QListWidgetItem(module.name if module.available else f"{module.name}  · soon")
+            item.setData(Qt.ItemDataRole.UserRole, module.key)
             self._nav.addItem(item)
             if module.available:
                 page = self._build_page(module.key)
@@ -98,7 +99,7 @@ class MainWindow(QMainWindow):
         self._update_theme_label()
         self._nav.setCurrentRow(0)
 
-    def _add_nav(self, label: str, key: str, page: QWidget | None) -> None:
+    def _add_nav(self, label: str, key: str) -> None:
         item = QListWidgetItem(label)
         item.setData(Qt.ItemDataRole.UserRole, key)
         self._nav.addItem(item)
