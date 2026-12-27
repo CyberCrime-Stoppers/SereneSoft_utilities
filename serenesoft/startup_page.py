@@ -13,8 +13,6 @@ Three tabs:
 
 from __future__ import annotations
 
-import os
-
 from PySide6.QtCore import QSettings, Qt
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -114,7 +112,6 @@ class StartupPage(QWidget):
         self._autostart_tree.header().setSectionResizeMode(3, self._autostart_tree.header().ResizeMode.ResizeToContents)
         self._autostart_tree.itemChanged.connect(self._on_autostart_item_changed)
         self._autostart_tree.itemSelectionChanged.connect(self._on_autostart_selection)
-        self._autostart_tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         a_layout.addWidget(self._autostart_tree, 1)
 
         self._autostart_detail = QLabel("")
@@ -357,9 +354,18 @@ class StartupPage(QWidget):
         entry = self._selected_autostart()
         if entry is None:
             return
-        self._on_autostart_item_changed(
-            self._autostart_tree.currentItem(), 0
-        )
+        item = self._autostart_items.get(entry.desktop_id)
+        if item is None:
+            return
+        want = not entry.enabled
+        self._loading = True
+        try:
+            item.setCheckState(
+                0, Qt.CheckState.Checked if want else Qt.CheckState.Unchecked
+            )
+        finally:
+            self._loading = False
+        self._on_autostart_item_changed(item, 0)
 
     def _on_autostart_reset(self) -> None:
         entry = self._selected_autostart()
@@ -401,8 +407,6 @@ class StartupPage(QWidget):
             ])
             item.setData(0, Qt.ItemDataRole.UserRole, unit)
             item.setToolTip(0, unit.unit)
-            if unit.scope == "system":
-                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
             tree.addTopLevelItem(item)
             store[unit.unit] = item
 
