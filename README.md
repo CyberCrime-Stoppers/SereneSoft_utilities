@@ -50,13 +50,20 @@ python3 -m unittest test_dupfinder -v
 
 ## How the Duplicate Finder works
 
-1. **Size pass** — walk the chosen folder, collect every file and group them by
-   size. A file whose size is unique cannot have a duplicate, so it is dropped
-   without ever being read.
-2. **Hash pass** — only the files whose size matches at least one other file
+1. **Choose locations** — *Choose Locations…* opens a setup dialog where you
+   build the scan set: any mix of folders and individual files, added with
+   the picker buttons or by dragging them onto the list. The same dialog
+   holds the options (minimum size, recursive subfolders, hidden files,
+   follow symlinks). The set is remembered between runs.
+2. **Size pass** — walk the chosen locations, collect every file and group
+   them by size. A file whose size is unique cannot have a duplicate, so it
+   is dropped without ever being read. Files reachable from more than one
+   location (overlapping folders, the same file picked twice) are counted
+   once.
+3. **Hash pass** — only the files whose size matches at least one other file
    are hashed, using BLAKE2b in 1 MiB chunks (large files never need to fit in
    memory).
-3. **Grouping** — files that share size and digest become a duplicate group,
+4. **Grouping** — files that share size and digest become a duplicate group,
    sorted by recoverable space.
 
 ### Safety
@@ -78,6 +85,7 @@ serenesoft/
   dupfinder/
     engine.py       pure-Python duplicate finder (no Qt, unit-tested)
     worker.py       Qt thread wrapper around the engine
+    scan_dialog.py  popup: pick folders/files + scan options
     page.py         the Duplicate File Finder page
 test_dupfinder.py   unit tests for the engine
 ```
