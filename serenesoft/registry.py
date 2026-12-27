@@ -28,11 +28,13 @@ MODULES: list[ModuleInfo] = [
         key="cleanup",
         name="Disk Cleanup",
         blurb="One-click cleaning of caches, journal logs, temporary files and trash.",
+        available=True,
     ),
     ModuleInfo(
         key="malware",
         name="Malware Scanner",
         blurb="ClamAV and YARA powered scans with a quarantine folder and reports.",
+        available=True,
     ),
     ModuleInfo(
         key="startup",

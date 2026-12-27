@@ -429,6 +429,22 @@ class DuplicateFinderPage(QWidget):
             if item.checkState(0) == Qt.CheckState.Checked
         ]
 
+    # -- lifecycle ----------------------------------------------------------
+
+    def shutdown(self) -> None:
+        """Called by MainWindow on close: stop the scan thread cleanly.
+
+        Destroying a QThread that is still running crashes the process with
+        "Segmentation fault (core dumped)", so we cancel and wait for it.
+        """
+        job = self._job
+        if job is None:
+            return
+        job.cancel()
+        self._status.setText("Waiting for the scan to stop…")
+        job.wait(30000)
+        self._job = None
+
     # -- deletion ----------------------------------------------------------
 
     def _on_delete(self) -> None:

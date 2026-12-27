@@ -17,7 +17,9 @@ from PySide6.QtWidgets import (
 )
 
 from . import APP_NAME, __version__
+from .cleanup_page import CleanupPage
 from .dupfinder import DuplicateFinderPage
+from .malware_page import MalwarePage
 from .registry import MODULES
 from .theme import apply_theme
 
@@ -99,6 +101,18 @@ class MainWindow(QMainWindow):
         self._update_theme_label()
         self._nav.setCurrentRow(0)
 
+    def closeEvent(self, event) -> None:  # noqa: N802 - Qt API name
+        """Give pages a chance to stop background threads before teardown.
+
+        Quitting while a scan thread is still running destroys a live QThread,
+        which crashes the process ("Segmentation fault (core dumped)") on exit.
+        """
+        for page in self._pages.values():
+            shutdown = getattr(page, "shutdown", None)
+            if callable(shutdown):
+                shutdown()
+        super().closeEvent(event)
+
     def _add_nav(self, label: str, key: str) -> None:
         item = QListWidgetItem(label)
         item.setData(Qt.ItemDataRole.UserRole, key)
@@ -107,6 +121,10 @@ class MainWindow(QMainWindow):
     def _build_page(self, key: str) -> QWidget:
         if key == "dupfinder":
             return DuplicateFinderPage(self._settings)
+        if key == "cleanup":
+            return CleanupPage(self._settings)
+        if key == "malware":
+            return MalwarePage(self._settings)
         raise KeyError(key)
 
     def _build_dashboard(self) -> QWidget:

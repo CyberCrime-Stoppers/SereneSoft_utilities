@@ -22,8 +22,8 @@ No telemetry, no accounts, no network calls. Everything runs on your machine.
 | Module | Status |
 | --- | --- |
 | Duplicate File Finder | **v1 — working** |
-| Disk Cleanup | planned |
-| Malware Scanner | planned |
+| Disk Cleanup | **v1 — working** |
+| Malware Scanner | **v1 — working** |
 | Startup & Services | planned |
 | Package Uninstaller | planned |
 
@@ -33,6 +33,9 @@ No telemetry, no accounts, no network calls. Everything runs on your machine.
 - PySide6 (`pip install PySide6` or your distro's `python3-pyside6` package)
 - Optional: `send2trash` (`pip install send2trash`) for the freedesktop trash
   implementation. Without it a built-in XDG trash fallback is used.
+- Optional: `clamscan`/`clamdscan` and `yara` CLIs for the Malware Scanner.
+  A VirusTotal API key (stored in the app, not in the repo) enables hash
+  lookups for findings.
 
 ## Run it
 
@@ -46,6 +49,8 @@ python3 -m serenesoft
 
 ```bash
 python3 -m unittest test_dupfinder -v
+python3 -m unittest test_cleanup -v
+python3 -m unittest test_malware -v
 ```
 
 ## How the Duplicate Finder works

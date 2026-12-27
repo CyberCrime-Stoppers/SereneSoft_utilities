@@ -109,6 +109,9 @@ class DuplicateFinder:
         self.follow_symlinks = follow_symlinks
         self.recursive = recursive
         self.chunk_size = chunk_size
+        # Emit progress only every N files while collecting; a per-file signal
+        # floods the GUI event loop on large drives (seen as instability/segfaults).
+        self.collect_progress_every = 512
 
     # -- public API ---------------------------------------------------------
 
@@ -209,7 +212,9 @@ class DuplicateFinder:
             return
         result.files_scanned += 1
         by_size.setdefault(size, []).append(path)
-        if progress is not None:
+        if progress is not None and result.files_scanned % getattr(
+            self, "collect_progress_every", 1
+        ) == 0:
             progress(result.files_scanned, 0, path)
 
     def _collect(

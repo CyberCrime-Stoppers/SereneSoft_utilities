@@ -190,9 +190,9 @@ class ScanSetupDialog(QDialog):
         cancel = buttons.button(QDialogButtonBox.StandardButton.Cancel)
         cancel.setText("Cancel")
         buttons.accepted.connect(self._on_accept)
+        self._buttons = buttons
         buttons.rejected.connect(self.reject)
         outer.addWidget(buttons)
-        self._buttons = buttons
 
         for root in roots or []:
             self._add_path(root)
