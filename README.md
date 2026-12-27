@@ -17,8 +17,7 @@ SereneSoft it's like a Glarysoft Win Util. for Linux. It's for finding - bugs, M
  
 # SereneSoft Utilities
 
-A calm, privacy-respecting maintenance suite for Linux — the Linux answer to
-Glarysoft Utilities. Built with Python 3 and PySide6 (Qt6).
+A calm, privacy-respecting maintenance suite for Linux —  Built with Python 3 and PySide6 (Qt6).
 
 No telemetry, no accounts, no network calls. Everything runs on your machine.
 
