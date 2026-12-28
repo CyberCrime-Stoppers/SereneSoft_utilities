@@ -1,3 +1,6 @@
+## DO NOT INSTALL IF YOU DON'T KNOW WHAT YOUR DOING, THIS IS STILL IN EARLY DEVELOPMENT, USE IT AT YOUR OWN RISK. TESTING STAGES.
+## AI DRIVEN, THEN A HUMAN WILL GO THROUGH AND FIX, DEBUG FOR BETTERING FOR POWER USERS, AND ITS FUTURE GOAL
+
 # SereneSoft_Utilities Summory.
 SereneSoft it's like a Glarysoft Win Util. for Linux. It's for finding - bugs, Malware, Disk Cleanup, Duplicate Finder, etc.... It's available for KDE/Arch and SereneOS Based Systems.
 
