@@ -2,13 +2,13 @@
 SereneSoft it's like a Glarysoft Win Util. for Linux. It's for finding - bugs, Malware, Disk Cleanup, Duplicate Finder, etc.... It's available for KDE/Arch and SereneOS Based Systems.
 
 ### SereneSoft Utilities, Version Release.
- - Version: v1.0.0.0-0
+ - Version: v1.0.0.0-4
  - Release: 12-27-2026 [MM/DD/YYYY]
  - Version Date: v1.0.0.0-1(Duplicate File Finder) 12-27-2026 [MM/DD/YYYY]
  - Version Date: v1.0.0.0-2(Disk Cleanup) 12-27-2026 [MM/DD/YYYY]
  - Version Date: v1.0.0.0-3(Malware Scanner) 12-27-2026 [MM/DD/YYYY]
  - Version Date: v1.0.0.0-4(Startup & Services) 12-27-2026 [MM/DD/YYYY]
- - Version Date: v1.0.0.0-5(Package Uninstaller) 12-27-2026 [MM/DD/YYYY]
+ - Version Date: v1.0.0.0-4(Package Uninstaller) 12-28-2026 [MM/DD/YYYY]
  - Created By: SereneForge, Scott Dev, and SereneOS Team.
  - Product Name: SereneSoft_utilities
  - Supported OS: Arch/KDE + With Qt Capatabilities.
@@ -29,7 +29,7 @@ No telemetry, no accounts, no network calls. Everything runs on your machine.
 | Disk Cleanup | **v1 — working** |
 | Malware Scanner | **v1 — working** |
 | Startup & Services | **v1 — working** |
-| Package Uninstaller | planned |
+| Package Uninstaller | **v1 — working** |
 
 ## Requirements
 
