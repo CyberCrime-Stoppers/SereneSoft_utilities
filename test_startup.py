@@ -30,6 +30,11 @@ def _write(path: str, text: str) -> None:
         fh.write(text)
 
 
+def _read(path: str) -> str:
+    with open(path, encoding="utf-8") as fh:
+        return fh.read()
+
+
 class _TempXDGMixin:
     """Point XDG_CONFIG_HOME / XDG_CONFIG_DIRS at a temporary tree."""
 
@@ -96,14 +101,14 @@ class DesktopEntryTests(unittest.TestCase):
             "[Desktop Entry]\nName=X\nExec=y\n\n[Desktop Action new]\nName=New\nExec=z\n",
         )
         se._set_desktop_key(self.path, "Hidden", "true")
-        text = open(self.path, encoding="utf-8").read()
+        text = _read(self.path)
         before_action = text.split("[Desktop Action new]")[0]
         self.assertIn("Hidden=true", before_action)
 
     def test_set_desktop_key_creates_group_when_missing(self) -> None:
         _write(self.path, "Name=No Group\n")
         se._set_desktop_key(self.path, "Hidden", "true")
-        text = open(self.path, encoding="utf-8").read()
+        text = _read(self.path)
         self.assertIn("[Desktop Entry]", text)
         self.assertIn("Hidden=true", text)
 
@@ -193,14 +198,14 @@ class AutostartTests(_TempXDGMixin, unittest.TestCase):
     def test_disable_system_entry_creates_user_copy_and_keeps_system_file(self) -> None:
         system_file = os.path.join(self.system_dir(), "sys.desktop")
         _write(system_file, DESKTOP.format(name="SysApp", exec_line="sysapp", comment=""))
-        before = open(system_file, encoding="utf-8").read()
+        before = _read(system_file)
 
         entry = se.list_autostart()[0]
         ok, _msg = se.set_autostart_enabled(entry, False)
         self.assertTrue(ok)
 
         # system file untouched
-        self.assertEqual(open(system_file, encoding="utf-8").read(), before)
+        self.assertEqual(_read(system_file), before)
         # user override written
         user_file = os.path.join(self.user_dir(), "sys.desktop")
         self.assertTrue(os.path.isfile(user_file))

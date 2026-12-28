@@ -23,6 +23,7 @@ from .malware_page import MalwarePage
 from .registry import MODULES
 from .startup_page import StartupPage
 from .theme import apply_theme
+from .uninstall_page import UninstallPage
 
 
 class MainWindow(QMainWindow):
@@ -128,6 +129,8 @@ class MainWindow(QMainWindow):
             return MalwarePage(self._settings)
         if key == "startup":
             return StartupPage(self._settings)
+        if key == "uninstall":
+            return UninstallPage(self._settings)
         raise KeyError(key)
 
     def _build_dashboard(self) -> QWidget:

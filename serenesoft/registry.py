@@ -46,5 +46,6 @@ MODULES: list[ModuleInfo] = [
         key="uninstall",
         name="Package Uninstaller",
         blurb="Browse installed packages (apt, dnf, flatpak, snap) and remove leftovers.",
+        available=True,
     ),
 ]

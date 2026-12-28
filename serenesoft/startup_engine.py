@@ -22,12 +22,19 @@ own configuration or fails with a message telling the user what to run.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 from dataclasses import dataclass, field
 from typing import Callable
 
 DESKTOP_ENTRY = "Desktop Entry"
+
+# ``systemctl list-units --plain`` line, e.g.
+#   ● foo.service  loaded failed failed  Some description
+# The leading bullet marks failed units.
+_UNIT_LINE = re.compile(r"^[\s\u25cf*]*(\S+\.service)\s+\S+\s+(\S+)\s+\S+\s*(.*)$")
+_UNIT_FILE_LINE = re.compile(r"^[\s\u25cf*]*(\S+\.service)\s+(\S+)")
 
 # systemd unit-file states that cannot be changed with enable/disable.
 _UNCHANGEABLE_STATES = ("static", "masked", "alias", "generated", "transient")
@@ -382,25 +389,22 @@ def list_services(scope: str = "user") -> list[ServiceUnit]:
     if rc != 0:
         return []
     for line in out.splitlines():
-        parts = line.split()
-        if len(parts) >= 2 and parts[0].endswith(".service"):
-            states[parts[0]] = parts[1]
+        match = _UNIT_FILE_LINE.match(line)
+        if match:
+            states[match.group(1)] = match.group(2)
 
     active: dict[str, str] = {}
     description: dict[str, str] = {}
     rc, out, _err = _run(_systemctl_args(scope, "list-units", "--type=service", "--all"))
     if rc == 0:
         for line in out.splitlines():
-            parts = line.split(None, 4)
-            if not parts:
+            match = _UNIT_LINE.match(line)
+            if not match:
                 continue
-            if parts[0] in ("\u25cf", "*"):  # failed-unit bullet
-                parts = parts[1:]
-            if len(parts) < 3 or not parts[0].endswith(".service"):
-                continue
-            active[parts[0]] = parts[2]
-            if len(parts) > 4:
-                description[parts[0]] = parts[4].strip()
+            unit, active_state, desc = match.group(1), match.group(2), match.group(3)
+            active[unit] = active_state
+            if desc.strip():
+                description[unit] = desc.strip()
 
     units = sorted(
         set(states) | set(active),

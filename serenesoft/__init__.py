@@ -1,5 +1,5 @@
 """SereneSoft Utilities — the Linux utility suite (alternatives to Glarysoft)."""
 
-__version__ = "1.0.0.0-3"
+__version__ = "1.0.0.0-4"
 APP_NAME = "SereneSoft Utilities"
 ORG_NAME = "SereneSoft"

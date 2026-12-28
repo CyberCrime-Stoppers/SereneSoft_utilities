@@ -16,10 +16,6 @@ from PySide6.QtCore import QObject, QTimer, QThread, Signal
 from .startup_engine import StartupSnapshot, collect_snapshot
 
 
-def _noop_stage(_text: str) -> None:  # pragma: no cover - trivial
-    pass
-
-
 class _RefreshWorker(QObject):
     finished = Signal(object)
 
